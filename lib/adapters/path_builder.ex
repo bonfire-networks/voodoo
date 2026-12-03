@@ -21,6 +21,17 @@ defmodule Voodoo.PathBuilder do
     |> Enum.sort_by(&elem(&1, 0))
     |> Enum.map(&elem(&1, 1))
     |> Enum.reject(&is_nil/1)
+    |> uniq_by_head()
+  end
+
+  # A module mounted at several paths yields heads with the same pattern (identical, or differing only in variable names, eg. `/feed/:tab` with a query string and `/feed/:tab/:id`): keep the first (the one that already wins) so the later, unreachable clauses don't trigger compiler warnings
+  defp uniq_by_head(clauses) do
+    Enum.uniq_by(clauses, fn {:def, _, [{_name, _, args}, _body]} ->
+      Macro.prewalk(args, fn
+        {var, _meta, context} when is_atom(var) and is_atom(context) -> :_
+        ast -> Macro.update_meta(ast, fn _ -> [] end)
+      end)
+    end)
   end
 
   defp route_clauses(name, filter_module_fn, route = %{path: path}) do
