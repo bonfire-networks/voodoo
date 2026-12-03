@@ -136,7 +136,7 @@ defmodule Voodoo.PathBuilder do
     end
   end
 
-  defp plug_clauses(name, plug, action, route, places, params) do
+  defp plug_clauses(name, plug, _action, route, places, params) do
     places_args = Macro.generate_arguments(places, __MODULE__)
     qs = Macro.var(:qs, __MODULE__)
     id = String.to_atom(route.helper)
