@@ -18,11 +18,21 @@ defmodule Voodoo.PathBuilder do
     routes
     |> Enum.flat_map(&route_clauses(name, filter_module_fn, &1))
     |> Enum.reject(&is_nil/1)
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.reject(&is_nil/1)
     |> Enum.map(&elem(&1, 1))
     |> Enum.reject(&is_nil/1)
+    # by the head's own arity: the numbers each clause kind is paired with don't all match it (eg. a controller's `:index` clauses)
+    |> Enum.sort_by(&{head_arity(&1), variable_action?(&1)})
     |> uniq_by_head()
   end
+
+  defp head_arity({:def, _, [{_name, _, args}, _body]}), do: length(args)
+
+  # Within one arity, a clause with a variable where an action goes sorts after those with a literal action, so that eg. `path(conn, :events, qs)` (from `/events`) or `path(conn, :events, category_ref)` (from `/events/category/:category_ref`) doesn't catch `path(conn, :events, :past)` (from `/events/past`, declared later) and take `:past` as a query string or a param
+  defp variable_action?({:def, _, [{_name, _, [_conn, _plug_or_helper, action | _]}, _body]}),
+    do: match?({var, _meta, context} when is_atom(var) and is_atom(context), action)
+
+  defp variable_action?(_), do: false
 
   # A module mounted at several paths yields heads with the same pattern (identical, or differing only in variable names, eg. `/feed/:tab` with a query string and `/feed/:tab/:id`): keep the first (the one that already wins) so the later, unreachable clauses don't trigger compiler warnings
   defp uniq_by_head(clauses) do
